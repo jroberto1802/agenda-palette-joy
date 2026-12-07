@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { buscarConteudo } from "@/services/busca";
 
@@ -24,8 +24,11 @@ export function useBuscaConteudo(termo: string) {
 
   const query = useQuery({
     queryKey: buscaKeys.term(debounced),
-    queryFn: () => buscarConteudo(debounced),
+    queryFn: ({ signal }) => buscarConteudo(debounced, signal),
     enabled,
+    staleTime: 60_000,
+    gcTime: 5 * 60_000,
+    placeholderData: keepPreviousData,
   });
 
   return {

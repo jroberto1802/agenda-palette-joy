@@ -5,6 +5,12 @@ export type BuscaProjetoResult = {
   nome: string;
 };
 
+export type BuscaPessoaResult = {
+  id: string;
+  nome_completo: string;
+  avatar_url: string | null;
+};
+
 export type BuscaTarefaResult = {
   id: string;
   titulo: string;
@@ -13,6 +19,14 @@ export type BuscaTarefaResult = {
   /** Modelo de série recorrente (receita) — deve aparecer na Busca também para Visualizador. */
   serie_modelo?: boolean;
   recorrencia_pasta_id?: string | null;
+  serie_raiz_id?: string | null;
+  recorrencia_data_origem?: string | null;
+  data_inicio?: string | null;
+  prioridade?: string | null;
+  tags?: string[] | null;
+  setor?: { id: string; nome: string } | null;
+  projeto?: { id: string; nome: string } | null;
+  responsaveis?: BuscaPessoaResult[] | null;
 };
 
 export type BuscaSubtarefaResult = {
@@ -21,6 +35,8 @@ export type BuscaSubtarefaResult = {
   tarefa_id: string;
   trecho: string | null;
   concluida?: boolean;
+  /** Título da tarefa-mãe. */
+  tarefa_titulo?: string | null;
 };
 
 export type BuscaAvisoResult = {
@@ -69,108 +85,54 @@ export function countBuscaResultados(resultados: BuscaResultados): number {
   );
 }
 
-export async function buscarConteudo(termo: string): Promise<BuscaResultados> {
+export async function buscarConteudo(
+  termo: string,
+  signal?: AbortSignal,
+): Promise<BuscaResultados> {
   const trimmed = termo.trim();
   if (trimmed.length < 2) return EMPTY_RESULTADOS;
 
-  const { data, error } = await supabase.rpc("buscar_conteudo", {
+  const request = supabase.rpc("buscar_conteudo", {
     p_termo: trimmed,
     p_limite: 20,
   });
+  const { data, error } = await (signal ? request.abortSignal(signal) : request);
 
   if (error) throw error;
 
+  // A RPC (SECURITY INVOKER) já devolve só itens ativos: tarefas/subtarefas abertas com
+  // tarefa-mãe aberta e não excluída, e comentários de itens abertos. Sem consultas extras.
   const payload = (data ?? {}) as Record<string, unknown>;
-  const tarefasRaw = asArray<BuscaTarefaResult>(payload.tarefas)
-    // Defesa: Buscar global só itens ativos (Aberta).
-    .filter((t) => !t.concluida);
-  const tarefaIds = tarefasRaw.map((t) => t.id);
-  let tarefas = tarefasRaw;
-  if (tarefaIds.length > 0) {
-    const { data: meta } = await supabase
-      .from("tarefas")
-      .select("id, serie_raiz_id, recorrencia_pasta_id")
-      .in("id", tarefaIds)
-      .eq("concluida", false);
-    const metaById = new Map(
-      (meta ?? []).map((r) => [
-        r.id,
-        {
-          serie_modelo: !!(r.serie_raiz_id && r.serie_raiz_id === r.id),
-          recorrencia_pasta_id: r.recorrencia_pasta_id ?? null,
-        },
-      ]),
-    );
-    // Mantém modelos de série na Busca (Visualizador precisa achar a série pelo nome).
-    // Filtros locais de Agenda (buscarTarefaIds) continuam excluindo modelos.
-    tarefas = tarefasRaw
-      .filter((t) => metaById.has(t.id))
-      .map((t) => {
-        const info = metaById.get(t.id);
-        return {
-          ...t,
-          serie_modelo: info?.serie_modelo ?? false,
-          recorrencia_pasta_id: info?.recorrencia_pasta_id ?? null,
-        };
-      });
-  }
 
-  const subtarefasRaw = asArray<BuscaSubtarefaResult>(payload.subtarefas).filter(
-    (s) => !s.concluida,
-  );
-  const comentariosRaw = asArray<BuscaComentarioResult>(payload.comentarios);
+  // Defesa: Buscar global só itens ativos (Aberta).
+  // Modelos de série permanecem na Busca (Visualizador precisa achar a série pelo nome);
+  // os filtros locais de Agenda (buscarTarefaIds) continuam excluindo modelos.
+  const tarefas = asArray<BuscaTarefaResult>(payload.tarefas)
+    .filter((t) => !t.concluida)
+    .map((t) => ({
+      ...t,
+      serie_modelo: !!(t.serie_raiz_id && t.serie_raiz_id === t.id),
+      serie_raiz_id: t.serie_raiz_id ?? null,
+      recorrencia_data_origem: t.recorrencia_data_origem ?? null,
+      recorrencia_pasta_id: t.recorrencia_pasta_id ?? null,
+      data_inicio: t.data_inicio ?? null,
+      prioridade: t.prioridade ?? null,
+      tags: t.tags ?? [],
+      setor: t.setor ?? null,
+      projeto: t.projeto ?? null,
+      responsaveis: t.responsaveis ?? [],
+    }));
 
-  const parentIdsForOpenCheck = [
-    ...new Set([
-      ...subtarefasRaw.map((s) => s.tarefa_id),
-      ...comentariosRaw.map((c) => c.tarefa_id),
-    ]),
-  ];
-  let openParentIds = new Set<string>();
-  if (parentIdsForOpenCheck.length > 0) {
-    const { data: parents } = await supabase
-      .from("tarefas")
-      .select("id")
-      .in("id", parentIdsForOpenCheck)
-      .eq("concluida", false)
-      .is("deleted_at", null);
-    openParentIds = new Set((parents ?? []).map((p) => p.id));
-  }
-
-  // Só subtarefas ativas cuja tarefa-mãe também está Aberta.
-  const subtarefas = subtarefasRaw.filter((s) => openParentIds.has(s.tarefa_id));
-
-  const subtarefaCommentIds = [
-    ...new Set(
-      comentariosRaw
-        .filter((c) => c.origem === "subtarefa" && c.subtarefa_id)
-        .map((c) => c.subtarefa_id as string),
-    ),
-  ];
-  let openSubtarefaIds = new Set<string>();
-  if (subtarefaCommentIds.length > 0) {
-    const { data: openSubs } = await supabase
-      .from("subtarefas")
-      .select("id")
-      .in("id", subtarefaCommentIds)
-      .eq("concluida", false);
-    openSubtarefaIds = new Set((openSubs ?? []).map((s) => s.id));
-  }
-
-  const comentarios = comentariosRaw.filter((c) => {
-    if (!openParentIds.has(c.tarefa_id)) return false;
-    if (c.origem === "subtarefa" && c.subtarefa_id) {
-      return openSubtarefaIds.has(c.subtarefa_id);
-    }
-    return true;
-  });
+  const subtarefas = asArray<BuscaSubtarefaResult>(payload.subtarefas)
+    .filter((s) => !s.concluida)
+    .map((s) => ({ ...s, tarefa_titulo: s.tarefa_titulo ?? null }));
 
   return {
     projetos: asArray<BuscaProjetoResult>(payload.projetos),
     tarefas,
     subtarefas,
     avisos: asArray<BuscaAvisoResult>(payload.avisos),
-    comentarios,
+    comentarios: asArray<BuscaComentarioResult>(payload.comentarios),
   };
 }
 
