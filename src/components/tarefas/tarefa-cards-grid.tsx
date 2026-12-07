@@ -23,7 +23,11 @@ import {
 } from "@/hooks/use-tarefa-board";
 import { DENSE_CARD_GRID_CLASS } from "@/lib/layout";
 import { cn } from "@/lib/utils";
+import type { TarefaBoardItem } from "@/services/tarefa-board";
 import type { TarefaWithRelations } from "@/types";
+
+/** Referência estável (um `[]` novo a cada render dispararia o efeito de ordem em loop). */
+const SEM_ITENS: TarefaBoardItem[] = [];
 
 function SortableCardShell({
   tarefa,
@@ -107,15 +111,20 @@ export function TarefaCardsGrid({
   onToggleConcluida: (tarefa: TarefaWithRelations, concluida: boolean) => void | Promise<void>;
   enableReorder?: boolean;
 }) {
-  const { data: itens = [] } = useTarefaBoardItens(enableReorder);
+  const { data: itens = SEM_ITENS } = useTarefaBoardItens(enableReorder);
   const syncItens = useSyncTarefaBoardItens();
   const reorderLista = useReorderTarefasLista();
   const [order, setOrder] = useState<string[]>([]);
+  // Evita re-render/loop quando a ordem calculada é igual à atual.
+  const setOrderIfChanged = (next: string[]) =>
+    setOrder((prev) =>
+      prev.length === next.length && prev.every((id, i) => id === next[i]) ? prev : next,
+    );
   const tarefaIdsKey = useMemo(() => tarefas.map((t) => t.id).join(","), [tarefas]);
 
   useEffect(() => {
     if (!enableReorder || !tarefas.length) {
-      setOrder(tarefas.map((t) => t.id));
+      setOrderIfChanged(tarefas.map((t) => t.id));
       return;
     }
     void syncItens.mutateAsync(tarefas.map((t) => t.id)).catch(() => undefined);
@@ -123,7 +132,7 @@ export function TarefaCardsGrid({
 
   useEffect(() => {
     if (!enableReorder) {
-      setOrder(tarefas.map((t) => t.id));
+      setOrderIfChanged(tarefas.map((t) => t.id));
       return;
     }
     const pos = new Map(itens.map((i) => [i.tarefa_id, i.posicao_lista]));
@@ -135,7 +144,7 @@ export function TarefaCardsGrid({
       if (pb == null) return -1;
       return pa - pb;
     });
-    setOrder(sorted.map((t) => t.id));
+    setOrderIfChanged(sorted.map((t) => t.id));
   }, [enableReorder, itens, tarefaIdsKey, tarefas]);
 
   const byId = useMemo(() => new Map(tarefas.map((t) => [t.id, t])), [tarefas]);

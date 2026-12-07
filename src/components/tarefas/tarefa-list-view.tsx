@@ -41,6 +41,7 @@ import {
 import { useReorderTarefasLista, useSyncTarefaBoardItens, useTarefaBoardItens } from "@/hooks/use-tarefa-board";
 import { ITEM_CONCLUIDO_CLASS } from "@/lib/layout";
 import { cn } from "@/lib/utils";
+import type { TarefaBoardItem } from "@/services/tarefa-board";
 import type { TarefaWithRelations } from "@/types";
 import { isSerieModelo } from "@/utils/recorrencia";
 import {
@@ -162,6 +163,9 @@ export const TarefaListRowContent = memo(function TarefaListRowContent({
   );
 });
 
+/** Referência estável (um `[]` novo a cada render dispara efeitos com setState em loop). */
+const SEM_ITENS: TarefaBoardItem[] = [];
+
 function SortableListRow({
   tarefa,
   onOpen,
@@ -227,16 +231,21 @@ export function TarefaListView({
   onDelete?: (tarefa: TarefaWithRelations) => void;
   enableReorder?: boolean;
 }) {
-  const { data: itens = [] } = useTarefaBoardItens(enableReorder);
+  const { data: itens = SEM_ITENS } = useTarefaBoardItens(enableReorder);
   const syncItens = useSyncTarefaBoardItens();
   const reorderLista = useReorderTarefasLista();
   const [order, setOrder] = useState<string[]>([]);
+  // Evita re-render quando a ordem calculada é igual à atual.
+  const setOrderIfChanged = (next: string[]) =>
+    setOrder((prev) =>
+      prev.length === next.length && prev.every((id, i) => id === next[i]) ? prev : next,
+    );
 
   const tarefaIdsKey = useMemo(() => tarefas.map((t) => t.id).join(","), [tarefas]);
 
   useEffect(() => {
     if (!enableReorder || !tarefas.length) {
-      setOrder(tarefas.map((t) => t.id));
+      setOrderIfChanged(tarefas.map((t) => t.id));
       return;
     }
     void syncItens.mutateAsync(tarefas.map((t) => t.id)).catch(() => undefined);
@@ -244,7 +253,7 @@ export function TarefaListView({
 
   useEffect(() => {
     if (!enableReorder) {
-      setOrder(tarefas.map((t) => t.id));
+      setOrderIfChanged(tarefas.map((t) => t.id));
       return;
     }
     const pos = new Map(itens.map((i) => [i.tarefa_id, i.posicao_lista]));
@@ -256,7 +265,7 @@ export function TarefaListView({
       if (pb == null) return -1;
       return pa - pb;
     });
-    setOrder(sorted.map((t) => t.id));
+    setOrderIfChanged(sorted.map((t) => t.id));
   }, [enableReorder, itens, tarefaIdsKey, tarefas]);
 
   const byId = useMemo(() => new Map(tarefas.map((t) => [t.id, t])), [tarefas]);

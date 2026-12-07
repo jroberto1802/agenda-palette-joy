@@ -63,7 +63,7 @@ import {
 import { getSupabaseErrorMessage } from "@/lib/supabase-errors";
 import { ITEM_CONCLUIDO_CLASS } from "@/lib/layout";
 import { cn } from "@/lib/utils";
-import type { TarefaBoardColuna } from "@/services/tarefa-board";
+import type { TarefaBoardColuna, TarefaBoardItem } from "@/services/tarefa-board";
 import type { TarefaWithRelations } from "@/types";
 import { isSerieModelo } from "@/utils/recorrencia";
 import {
@@ -110,6 +110,10 @@ function resolveOverColunaId(
 }
 
 /** Coluna padrão (inbox) sempre à esquerda; demais mantêm a ordem relativa. */
+/** Referência estável (um `[]` novo a cada render dispara efeitos com setState em loop). */
+const SEM_COLUNAS: TarefaBoardColuna[] = [];
+const SEM_ITENS: TarefaBoardItem[] = [];
+
 function pinInboxFirst(order: string[], colunas: TarefaBoardColuna[]): string[] {
   const inbox = colunas.find((c) => c.is_inbox);
   const rest = order.filter((id) => id !== inbox?.id);
@@ -458,8 +462,8 @@ export function TarefaColunasBoard({
   onMove?: (tarefa: TarefaWithRelations) => void;
   onDelete?: (tarefa: TarefaWithRelations) => void;
 }) {
-  const { data: colunas = [], isLoading: loadingColunas } = useTarefaBoardColunas();
-  const { data: itens = [] } = useTarefaBoardItens();
+  const { data: colunas = SEM_COLUNAS, isLoading: loadingColunas } = useTarefaBoardColunas();
+  const { data: itens = SEM_ITENS } = useTarefaBoardItens();
   const syncItens = useSyncTarefaBoardItens();
   const createColuna = useCreateTarefaBoardColuna();
   const renameColuna = useRenameTarefaBoardColuna();
