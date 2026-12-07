@@ -13,7 +13,6 @@ import type { Notificacao } from "@/types";
 
 export function useNotificacoes() {
   const { user } = useAuth();
-  const queryClient = useQueryClient();
 
   const listQuery = useQuery({
     queryKey: notificacaoKeys.list(),
@@ -30,6 +29,18 @@ export function useNotificacoes() {
     staleTime: 20_000,
     refetchOnWindowFocus: true,
   });
+
+  return { ...listQuery, unreadCount: unreadQuery.data ?? 0 };
+}
+
+/**
+ * Realtime das notificações. Chamar UMA vez só (AppShell): o supabase-js devolve o
+ * canal existente para o mesmo tópico, então um 2º `.on()` após `subscribe()` lança erro.
+ * Invalida as queries de notificações; sino e Dashboard leem do mesmo cache.
+ */
+export function useNotificacoesRealtime() {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     if (!user?.id) return;
@@ -71,8 +82,6 @@ export function useNotificacoes() {
       supabase.removeChannel(channel);
     };
   }, [user?.id, queryClient]);
-
-  return { ...listQuery, unreadCount: unreadQuery.data ?? 0 };
 }
 
 export function useMarkNotificacaoLida() {
