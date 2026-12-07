@@ -26,6 +26,11 @@ export const empresaKeys = {
   config: () => [...empresaKeys.all, "config"] as const,
 };
 
+export const buscaKeys = {
+  all: ["busca"] as const,
+  term: (termo: string) => [...buscaKeys.all, termo] as const,
+};
+
 export const tarefaKeys = {
   all: ["tarefas"] as const,
   list: (filters?: Record<string, string>) => [...tarefaKeys.all, "list", filters ?? {}] as const,

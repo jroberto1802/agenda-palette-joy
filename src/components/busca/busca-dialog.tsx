@@ -15,12 +15,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { BuscaResultCard } from "@/components/busca/busca-result-card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useBuscaConteudo } from "@/hooks/use-busca";
 import { ITEM_CONCLUIDO_CLASS } from "@/lib/layout";
 import { getSupabaseErrorMessage } from "@/lib/supabase-errors";
 import { cn } from "@/lib/utils";
+import { previewText } from "@/utils/texto";
 import {
   countBuscaResultados,
   type BuscaAvisoResult,
@@ -40,7 +42,8 @@ export function BuscaDialog({
 }) {
   const navigate = useNavigate();
   const [termo, setTermo] = useState("");
-  const { data, isFetching, isError, error, enabled, termoDebounced } = useBuscaConteudo(termo);
+  const { data, isFetching, isPending, isError, error, enabled, termoDebounced } =
+    useBuscaConteudo(termo);
 
   useEffect(() => {
     if (!open) setTermo("");
@@ -48,6 +51,8 @@ export function BuscaDialog({
 
   const resultados = data ?? emptyResultados();
   const total = countBuscaResultados(resultados);
+  // Skeleton só sem dados para mostrar; com resultados anteriores eles permanecem visíveis.
+  const showSkeleton = isPending || (isFetching && total === 0);
   const showEmpty = enabled && !isFetching && !isError && total === 0;
 
   const goTo = (navigateFn: () => void) => {
@@ -82,7 +87,7 @@ export function BuscaDialog({
             </p>
           )}
 
-          {enabled && isFetching && (
+          {enabled && showSkeleton && (
             <div className="space-y-3">
               {Array.from({ length: 4 }).map((_, i) => (
                 <Skeleton key={i} className="h-14 rounded-xl" />
@@ -105,7 +110,7 @@ export function BuscaDialog({
             </div>
           )}
 
-          {enabled && !isFetching && !isError && total > 0 && (
+          {enabled && !showSkeleton && !isError && total > 0 && (
             <div className="space-y-5 pb-2">
               <ResultGroup
                 title="Projetos"
@@ -134,17 +139,10 @@ export function BuscaDialog({
                 count={resultados.tarefas.length}
               >
                 {resultados.tarefas.map((item) => (
-                  <ResultButton
+                  <BuscaResultCard
                     key={item.id}
-                    title={item.titulo}
-                    concluida={!!item.concluida}
-                    subtitle={
-                      item.serie_modelo
-                        ? item.trecho
-                          ? `Série recorrente · ${item.trecho}`
-                          : "Série recorrente"
-                        : item.trecho
-                    }
+                    kind="tarefa"
+                    item={item}
                     onClick={() =>
                       goTo(() =>
                         navigate({
@@ -163,11 +161,10 @@ export function BuscaDialog({
                 count={resultados.subtarefas.length}
               >
                 {resultados.subtarefas.map((item) => (
-                  <ResultButton
+                  <BuscaResultCard
                     key={item.id}
-                    title={item.titulo}
-                    subtitle={item.trecho}
-                    concluida={!!item.concluida}
+                    kind="subtarefa"
+                    item={item}
                     onClick={() =>
                       goTo(() =>
                         navigate({
@@ -285,11 +282,7 @@ function ResultButton({
   onClick: () => void;
   concluida?: boolean;
 }) {
-  const preview = useMemo(() => {
-    if (!subtitle?.trim()) return null;
-    const clean = subtitle.replace(/\s+/g, " ").trim();
-    return clean.length > 120 ? `${clean.slice(0, 120)}…` : clean;
-  }, [subtitle]);
+  const preview = useMemo(() => previewText(subtitle), [subtitle]);
 
   return (
     <button

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
-import { subtarefaKeys, tarefaKeys } from "@/lib/query-keys";
+import { buscaKeys, subtarefaKeys, tarefaKeys } from "@/lib/query-keys";
 import { toggleComentarioReacao } from "@/services/comentario-reacoes";
 import {
   createSubtarefa,
@@ -63,11 +63,13 @@ function invalidateComentarios(queryClient: ReturnType<typeof useQueryClient>) {
   queryClient.invalidateQueries({ queryKey: [...tarefaKeys.all, "detail"] });
   queryClient.invalidateQueries({ queryKey: [...tarefaKeys.all, "list"] });
   queryClient.invalidateQueries({ queryKey: [...subtarefaKeys.all, "agenda"] });
+  queryClient.invalidateQueries({ queryKey: buscaKeys.all });
 }
 
 function invalidateTarefas(queryClient: ReturnType<typeof useQueryClient>) {
   queryClient.invalidateQueries({ queryKey: tarefaKeys.all });
   queryClient.invalidateQueries({ queryKey: subtarefaKeys.all });
+  queryClient.invalidateQueries({ queryKey: buscaKeys.all });
 }
 
 /** Invalidação estreita: listas da Agenda + KPIs (sem refetch de detalhes). */
@@ -76,6 +78,7 @@ function invalidateAgendaLists(queryClient: ReturnType<typeof useQueryClient>) {
   queryClient.invalidateQueries({ queryKey: [...subtarefaKeys.all, "agenda"] });
   queryClient.invalidateQueries({ queryKey: tarefaKeys.kpis() });
   queryClient.invalidateQueries({ queryKey: tarefaKeys.recent() });
+  queryClient.invalidateQueries({ queryKey: buscaKeys.all });
 }
 
 function patchTarefaListsOnConclusao(
@@ -342,7 +345,7 @@ function useDelayedPrefetch(run: (id: string) => unknown) {
       void run(id);
     }, PREFETCH_DELAY_MS);
   };
-  useEffect(() => cancel, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => cancel, []);
   return { schedule, cancel };
 }
 

@@ -1,11 +1,9 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { buscaKeys } from "@/lib/query-keys";
 import { buscarConteudo } from "@/services/busca";
 
-export const buscaKeys = {
-  all: ["busca"] as const,
-  term: (termo: string) => [...buscaKeys.all, termo] as const,
-};
+export { buscaKeys };
 
 export function useDebouncedValue<T>(value: T, delayMs = 300): T {
   const [debounced, setDebounced] = useState(value);
