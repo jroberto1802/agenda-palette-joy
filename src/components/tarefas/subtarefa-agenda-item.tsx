@@ -1,6 +1,7 @@
 import { DescricaoPreview } from "@/components/tarefas/descricao-preview";
 import { ConclusaoBolinha } from "@/components/tarefas/conclusao-bolinha";
 import { SubtarefaRecorrenciaBadge } from "@/components/tarefas/recorrencia-ocorrencia-badge";
+import { usePrefetchSubtarefaDetail } from "@/hooks/use-tarefas";
 import { Badge } from "@/components/ui/badge";
 import { ITEM_CONCLUIDO_CLASS } from "@/lib/layout";
 import { cn } from "@/lib/utils";
@@ -106,10 +107,16 @@ export function SubtarefaAgendaCard({
     subtarefa.data_inicio ? new Date(subtarefa.data_inicio) : null,
   );
 
+  const prefetchDetail = usePrefetchSubtarefaDetail();
+
   return (
     <button
       type="button"
       onClick={onOpen}
+      onPointerEnter={() => prefetchDetail.schedule(subtarefa.id)}
+      onPointerLeave={prefetchDetail.cancel}
+      onFocus={() => prefetchDetail.schedule(subtarefa.id)}
+      onBlur={prefetchDetail.cancel}
       className={cn(
         "w-full border border-l-4 bg-card text-left shadow-sm transition-colors hover:bg-muted/40",
         compact ? "rounded-md px-2 py-1.5" : "rounded-lg px-3 py-2.5",

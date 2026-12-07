@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { getCurrentUser } from "@/services/auth-user";
 import { criarUsuarioAdmin, excluirUsuarioAdmin } from "@/services/admin";
 import {
   transferResponsavelSubtarefa,
@@ -40,9 +41,7 @@ async function attachGestores(pessoas: ProfileRow[]): Promise<ProfileWithSetor[]
 }
 
 export async function getMyProfile(): Promise<ProfileWithSetor> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) throw new Error("Usuário não autenticado");
 
   // Sem embed de gestor: self-join + RLS pode falhar e esconder a aba Cadastros.
@@ -385,9 +384,7 @@ export async function updateMyProfile(payload: {
   avatar_url?: string | null;
   cargo?: string | null;
 }): Promise<ProfileWithSetor> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) throw new Error("Usuário não autenticado");
 
   const { data, error } = await supabase

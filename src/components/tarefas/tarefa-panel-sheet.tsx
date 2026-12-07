@@ -62,13 +62,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DescricaoField } from "@/components/tarefas/descricao-field";
 import { usePessoas } from "@/hooks/use-pessoas";
-import { useProjetos } from "@/hooks/use-projetos";
+import { useProjetoMembros, useProjetos } from "@/hooks/use-projetos";
 import { useProfile } from "@/hooks/use-profile";
 import { LARGE_MODAL_CONTENT_CLASS, ITEM_CONCLUIDO_CLASS } from "@/lib/layout";
 import { cn } from "@/lib/utils";
 import { useSetores } from "@/hooks/use-setores";
-import { listProjetoMembros } from "@/services/projetos";
-import { useQuery } from "@tanstack/react-query";
 import {
   useCreateSubtarefa,
   useCreateTarefa,
@@ -391,9 +389,11 @@ export function TarefaPanelSheet({
 }) {
   const isCreate = !tarefaId;
   const { data: profile } = useProfile();
-  const { data: setores } = useSetores();
-  const { data: projetos } = useProjetos();
-  const { data: pessoas } = usePessoas();
+  const { data: setores, isLoading: loadingSetores } = useSetores({ enabled: open });
+  const { data: projetos, isLoading: loadingProjetos } = useProjetos(undefined, {
+    enabled: open,
+  });
+  const { data: pessoas } = usePessoas(undefined, { enabled: open });
   const { data: tarefa, isLoading } = useTarefaDetail(tarefaId);
 
   const createTarefa = useCreateTarefa();
@@ -592,11 +592,8 @@ export function TarefaPanelSheet({
   const selectedProjeto = projetos?.find((p) => p.id === projetoId);
   const selectedSetor = setores?.find((s) => s.id === setorId);
 
-  const { data: projetoMembros } = useQuery({
-    queryKey: ["projeto-membros", projetoId],
-    queryFn: () => listProjetoMembros(projetoId!),
-    enabled: !!projetoId,
-  });
+  // Key sob projetoKeys.detail: invalidada pelas mutations de membros.
+  const { data: projetoMembros } = useProjetoMembros(open ? (projetoId ?? undefined) : undefined);
 
   const pessoasParaResponsavel = useMemo(() => {
     // Administrador ignora escopo de projeto ao atribuir responsáveis.
@@ -955,11 +952,11 @@ export function TarefaPanelSheet({
                     <div className="mb-2 flex items-center gap-1 text-xs text-muted-foreground">
                       <span>Projeto</span>
                       <ChevronRight className="h-3 w-3" />
-                      <span>{selectedProjeto?.nome ?? "Nenhum"}</span>
+                      <span>{selectedProjeto?.nome ?? (loadingProjetos ? "…" : "Nenhum")}</span>
                       <ChevronRight className="h-3 w-3" />
                       <span>Setor</span>
                       <ChevronRight className="h-3 w-3" />
-                      <span>{selectedSetor?.nome ?? "Sem setor"}</span>
+                      <span>{selectedSetor?.nome ?? (loadingSetores ? "…" : "Sem setor")}</span>
                       <ChevronRight className="h-3 w-3" />
                       <span className="font-medium text-foreground">Nova tarefa</span>
                     </div>
@@ -1001,11 +998,11 @@ export function TarefaPanelSheet({
                       <div className="flex min-w-0 flex-wrap items-center gap-1 text-xs text-muted-foreground">
                         <span>Projeto</span>
                         <ChevronRight className="h-3 w-3 shrink-0" />
-                        <span className="truncate">{selectedProjeto?.nome ?? "Nenhum"}</span>
+                        <span className="truncate">{selectedProjeto?.nome ?? (loadingProjetos ? "…" : "Nenhum")}</span>
                         <ChevronRight className="h-3 w-3 shrink-0" />
                         <span>Setor</span>
                         <ChevronRight className="h-3 w-3 shrink-0" />
-                        <span className="truncate">{selectedSetor?.nome ?? "Sem setor"}</span>
+                        <span className="truncate">{selectedSetor?.nome ?? (loadingSetores ? "…" : "Sem setor")}</span>
                         <ChevronRight className="h-3 w-3 shrink-0" />
                         <span className="truncate font-medium text-foreground">
                           {tarefa?.titulo ?? "Tarefa"}

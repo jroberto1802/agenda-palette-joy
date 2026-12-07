@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { getCurrentUser } from "@/services/auth-user";
 import { removeEmpresaLogo, uploadEmpresaLogo } from "@/services/empresa-logos";
 import type { EmpresaConfig, EmpresaConfigFormData } from "@/types";
 
@@ -29,9 +30,7 @@ export async function getEmpresaConfig(): Promise<EmpresaConfig> {
 export async function updateEmpresaConfig(
   payload: EmpresaConfigFormData,
 ): Promise<EmpresaConfig> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) throw new Error("Usuário não autenticado");
 
   const trimmed = payload.nome.trim();

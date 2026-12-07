@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
-import { profileKeys } from "@/lib/query-keys";
+import { profileKeys, REF_STALE_TIME } from "@/lib/query-keys";
 import { getMyProfile } from "@/services/pessoas";
 
 export function useProfile() {
@@ -10,5 +10,7 @@ export function useProfile() {
     queryKey: profileKeys.me(),
     queryFn: getMyProfile,
     enabled: !!user,
+    refetchOnWindowFocus: false,
+    staleTime: REF_STALE_TIME,
   });
 }

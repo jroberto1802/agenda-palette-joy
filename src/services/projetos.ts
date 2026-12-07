@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { getCurrentUser } from "@/services/auth-user";
 import { buscarProjetoIds } from "@/services/busca";
 import type { ProjetoFormData, ProjetoMembro, ProjetoWithResponsavel } from "@/types";
 
@@ -108,9 +109,7 @@ export async function listProjetos(search?: string): Promise<ProjetoWithResponsa
 }
 
 export async function createProjeto(payload: ProjetoFormData): Promise<ProjetoWithResponsavel> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) throw new Error("Usuário não autenticado");
 
   // Gera o id no cliente para poder inserir sem depender de RETURNING

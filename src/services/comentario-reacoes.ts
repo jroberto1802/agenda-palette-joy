@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { getCurrentUser } from "@/services/auth-user";
 import {
   getCurrentActor,
   notifyAvisoComentarioReacao,
@@ -22,9 +23,7 @@ export async function toggleComentarioReacao(
   escopo: ComentarioReacaoEscopo,
   comentarioId: string,
 ): Promise<boolean> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) throw new Error("Usuário não autenticado");
 
   const table = TABLE_BY_ESCOPO[escopo];

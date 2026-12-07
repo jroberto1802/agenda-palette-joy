@@ -9,6 +9,7 @@ import {
 } from "@/utils/recorrencia";
 import { endOfDay, startOfDay } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
+import { getCurrentUser } from "@/services/auth-user";
 import type { RecorrenciaConfig, TarefaFormData, TarefaWithRelations } from "@/types";
 import {
   applyTimeFromIso,
@@ -145,9 +146,7 @@ export async function listPrevisoesOcorrencia(
   const ate =
     ateSolicitado.getTime() > limitePrevisao.getTime() ? limitePrevisao : ateSolicitado;
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { tarefas: [], subtarefas: [] };
 
   // Select leve: só o necessário para montar o card de previsão.

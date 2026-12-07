@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { getCurrentUser } from "@/services/auth-user";
 
 export const COLUNA_INBOX_NOME = "A organizar";
 
@@ -21,9 +22,7 @@ export type TarefaBoardItem = {
 };
 
 async function requireUserId(): Promise<string> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) throw new Error("Usuário não autenticado");
   return user.id;
 }

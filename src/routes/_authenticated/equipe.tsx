@@ -313,7 +313,7 @@ function EquipePage() {
   const canManage = canViewAgendaOutraPessoa(profile);
   // Contador e agenda de terceiros: só Admin/Gestor — não buscar tarefas para colaborador.
   const { data: tarefas, isLoading: loadingTarefas } = useTarefas(
-    {},
+    { lite: true },
     { enabled: !loadingProfile && canManage },
   );
 

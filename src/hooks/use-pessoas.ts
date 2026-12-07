@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { profileKeys, projetoKeys, setorKeys, tarefaKeys } from "@/lib/query-keys";
+import { profileKeys, projetoKeys, REF_STALE_TIME, setorKeys, tarefaKeys } from "@/lib/query-keys";
 import {
   createPessoa,
   deletePessoa,
@@ -19,6 +19,8 @@ export function usePessoas(
     queryKey: profileKeys.list(search),
     queryFn: () => listPessoas(search),
     enabled: options?.enabled ?? true,
+    staleTime: REF_STALE_TIME,
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -95,6 +97,8 @@ export function usePessoasParaSelect() {
     queryKey: [...profileKeys.all, "select"],
     queryFn: () => listPessoas(),
     select: (pessoas) => pessoas.filter((p) => p.ativo),
+    staleTime: REF_STALE_TIME,
+    refetchOnWindowFocus: false,
   });
 }
 

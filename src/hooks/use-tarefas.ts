@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { subtarefaKeys, tarefaKeys } from "@/lib/query-keys";
 import { toggleComentarioReacao } from "@/services/comentario-reacoes";
@@ -53,6 +54,16 @@ import type {
   TarefaWithRelations,
 } from "@/types";
 import { sortSubtarefasList } from "@/utils/tarefas";
+
+/** Detalhe de tarefa/subtarefa: reabrir o mesmo item em até 30s não refaz a busca. */
+const DETAIL_STALE_MS = 30_000;
+
+/** Comentário criado/removido: muda detalhe e contadores dos cards, mas não KPIs/calendário. */
+function invalidateComentarios(queryClient: ReturnType<typeof useQueryClient>) {
+  queryClient.invalidateQueries({ queryKey: [...tarefaKeys.all, "detail"] });
+  queryClient.invalidateQueries({ queryKey: [...tarefaKeys.all, "list"] });
+  queryClient.invalidateQueries({ queryKey: [...subtarefaKeys.all, "agenda"] });
+}
 
 function invalidateTarefas(queryClient: ReturnType<typeof useQueryClient>) {
   queryClient.invalidateQueries({ queryKey: tarefaKeys.all });
@@ -311,7 +322,52 @@ export function useTarefaDetail(id: string | null) {
     queryKey: tarefaKeys.detail(id ?? ""),
     queryFn: () => getTarefaDetail(id!),
     enabled: !!id,
+    staleTime: DETAIL_STALE_MS,
   });
+}
+
+const PREFETCH_DELAY_MS = 150;
+
+/** Dispara o prefetch após um atraso; cancelável (passar o mouse rápido não gera requisições). */
+function useDelayedPrefetch(run: (id: string) => unknown) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancel = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  };
+  const schedule = (id: string) => {
+    cancel();
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      void run(id);
+    }, PREFETCH_DELAY_MS);
+  };
+  useEffect(() => cancel, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return { schedule, cancel };
+}
+
+/** Pré-carrega o detalhe (hover/foco do card) para o painel abrir já com dados. */
+export function usePrefetchTarefaDetail() {
+  const queryClient = useQueryClient();
+  return useDelayedPrefetch((id: string) =>
+    queryClient.prefetchQuery({
+      queryKey: tarefaKeys.detail(id),
+      queryFn: () => getTarefaDetail(id),
+      staleTime: DETAIL_STALE_MS,
+    }),
+  );
+}
+
+/** Pré-carrega o detalhe da subtarefa (hover/foco) para o painel abrir já com dados. */
+export function usePrefetchSubtarefaDetail() {
+  const queryClient = useQueryClient();
+  return useDelayedPrefetch((id: string) =>
+    queryClient.prefetchQuery({
+      queryKey: subtarefaKeys.detail(id),
+      queryFn: () => getSubtarefaDetail(id),
+      staleTime: DETAIL_STALE_MS,
+    }),
+  );
 }
 
 export function useRecentTarefas(limit = 5) {
@@ -566,6 +622,7 @@ export function useToggleSubtarefa() {
         previousLists,
         previousSubtarefa,
         id,
+        tarefaId,
       };
     },
     onError: (_error, _vars, context) => {
@@ -585,12 +642,18 @@ export function useToggleSubtarefa() {
         );
       }
     },
-    onSettled: (_data, _error, vars) => {
+    onSettled: (_data, _error, vars, context) => {
       invalidateAgendaLists(queryClient);
       if (vars?.id) {
         queryClient.invalidateQueries({ queryKey: subtarefaKeys.detail(vars.id) });
       }
-      queryClient.invalidateQueries({ queryKey: [...tarefaKeys.all, "detail"] });
+      // O patch otimista já cobre o detalhe da tarefa-pai: revalida só ele
+      // (todos os detalhes só se a tarefa-pai não pôde ser identificada).
+      queryClient.invalidateQueries({
+        queryKey: context?.tarefaId
+          ? tarefaKeys.detail(context.tarefaId)
+          : [...tarefaKeys.all, "detail"],
+      });
     },
   });
 }
@@ -656,6 +719,7 @@ export function useSubtarefaDetail(id: string | null) {
     queryKey: subtarefaKeys.detail(id ?? ""),
     queryFn: () => getSubtarefaDetail(id!),
     enabled: !!id,
+    staleTime: DETAIL_STALE_MS,
   });
 }
 
@@ -684,7 +748,7 @@ export function useCreateSubtarefaComentario() {
       parentId?: string | null;
     }) => createSubtarefaComentario(subtarefaId, conteudo, parentId),
     onSuccess: (_data, { subtarefaId }) => {
-      invalidateTarefas(queryClient);
+      invalidateComentarios(queryClient);
       queryClient.invalidateQueries({ queryKey: subtarefaKeys.detail(subtarefaId) });
     },
   });
@@ -696,7 +760,7 @@ export function useDeleteSubtarefaComentario() {
     mutationFn: ({ id, subtarefaId }: { id: string; subtarefaId: string }) =>
       deleteSubtarefaComentario(id).then(() => subtarefaId),
     onSuccess: (_data, { subtarefaId }) => {
-      invalidateTarefas(queryClient);
+      invalidateComentarios(queryClient);
       queryClient.invalidateQueries({ queryKey: subtarefaKeys.detail(subtarefaId) });
     },
   });
@@ -715,7 +779,6 @@ export function useUpdateSubtarefaComentario() {
       conteudo: string;
     }) => updateSubtarefaComentario(id, conteudo).then(() => subtarefaId),
     onSuccess: (_data, { subtarefaId }) => {
-      invalidateTarefas(queryClient);
       queryClient.invalidateQueries({ queryKey: subtarefaKeys.detail(subtarefaId) });
     },
   });
@@ -733,7 +796,7 @@ export function useCreateTarefaComentario() {
       conteudo: string;
       parentId?: string | null;
     }) => createTarefaComentario(tarefaId, conteudo, parentId),
-    onSuccess: () => invalidateTarefas(queryClient),
+    onSuccess: () => invalidateComentarios(queryClient),
   });
 }
 
@@ -741,7 +804,7 @@ export function useDeleteTarefaComentario() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => deleteTarefaComentario(id),
-    onSuccess: () => invalidateTarefas(queryClient),
+    onSuccess: () => invalidateComentarios(queryClient),
   });
 }
 
@@ -750,7 +813,7 @@ export function useUpdateTarefaComentario() {
   return useMutation({
     mutationFn: ({ id, conteudo }: { id: string; conteudo: string }) =>
       updateTarefaComentario(id, conteudo),
-    onSuccess: () => invalidateTarefas(queryClient),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [...tarefaKeys.all, "detail"] }),
   });
 }
 
@@ -758,7 +821,7 @@ export function useToggleTarefaComentarioReacao() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (comentarioId: string) => toggleComentarioReacao("tarefa", comentarioId),
-    onSuccess: () => invalidateTarefas(queryClient),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [...tarefaKeys.all, "detail"] }),
   });
 }
 
@@ -773,7 +836,6 @@ export function useToggleSubtarefaComentarioReacao() {
       subtarefaId: string;
     }) => toggleComentarioReacao("subtarefa", comentarioId),
     onSuccess: (_data, { subtarefaId }) => {
-      invalidateTarefas(queryClient);
       queryClient.invalidateQueries({ queryKey: subtarefaKeys.detail(subtarefaId) });
     },
   });

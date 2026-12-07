@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { getCurrentUser } from "@/services/auth-user";
 import type { Profile } from "@/types";
 
 /** Slug da pasta padrão (séries sem `recorrencia_pasta_id`). */
@@ -110,9 +111,7 @@ export async function listRecorrenciaPastaMembros(
 export async function createRecorrenciaPasta(
   payload: RecorrenciaPastaFormData,
 ): Promise<RecorrenciaPasta> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) throw new Error("Usuário não autenticado");
 
   const trimmed = payload.nome.trim();

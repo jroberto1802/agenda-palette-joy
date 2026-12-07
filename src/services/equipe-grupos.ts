@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { getCurrentUser } from "@/services/auth-user";
 import type { EquipeGrupo, EquipeGrupoWithMembros } from "@/types";
 
 const GRUPO_SELECT = `
@@ -23,9 +24,7 @@ export async function createEquipeGrupo(nome: string): Promise<EquipeGrupo> {
   const trimmed = nome.trim();
   if (!trimmed) throw new Error("Informe o nome do grupo.");
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) throw new Error("Usuário não autenticado");
 
   const { data: existing, error: existingError } = await supabase

@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { getCurrentUser } from "@/services/auth-user";
 import { notifyUsers } from "@/services/notificacoes";
 import type { NotificacaoMeta, NotificacaoTipo } from "@/utils/notificacoes";
 import { assertMentionsDentroDoEscopo, extractMentionedUserIds } from "@/utils/notificacoes";
@@ -12,9 +13,7 @@ export async function getCurrentActor(): Promise<{
   nome: string;
   papel: string | null;
 } | null> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return null;
 
   const { data: profile } = await supabase

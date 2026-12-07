@@ -43,7 +43,7 @@ export function CadastroProjetosPanel({
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const { data: projetos, isLoading } = useProjetos(debouncedSearch);
   const { data: pessoas } = usePessoas();
-  const { data: tarefas } = useTarefas();
+  const { data: tarefas } = useTarefas({ lite: true });
   const createProjeto = useCreateProjeto();
   const updateProjeto = useUpdateProjeto();
   const deleteProjeto = useDeleteProjeto();

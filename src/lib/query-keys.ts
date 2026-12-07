@@ -72,3 +72,6 @@ export const relatorioKeys = {
   all: ["relatorios"] as const,
   data: () => [...relatorioKeys.all, "data"] as const,
 };
+
+/** staleTime para dados de referência que mudam raramente (pessoas, setores, projetos, perfil). */
+export const REF_STALE_TIME = 5 * 60_000;

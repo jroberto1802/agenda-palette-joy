@@ -10,6 +10,7 @@ import {
   TarefaCardDataInicio,
   TarefaCardIndicadores,
 } from "@/components/tarefas/tarefa-card-indicadores";
+import { usePrefetchTarefaDetail } from "@/hooks/use-tarefas";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -57,6 +58,9 @@ export function TarefaCard({
     (canToggleConcluida ?? canEdit) && !isSerieModelo(tarefa);
   const pessoas = getTarefaPessoasCard(tarefa);
   const ehModelo = isSerieModelo(tarefa);
+  const prefetchDetail = usePrefetchTarefaDetail();
+  const handlePrefetch = onOpen ? () => prefetchDetail.schedule(tarefa.id) : undefined;
+  const handleCancelPrefetch = onOpen ? prefetchDetail.cancel : undefined;
 
   return (
     <Card
@@ -68,6 +72,10 @@ export function TarefaCard({
         onOpen && "cursor-pointer transition-colors hover:bg-muted/40",
       )}
       onClick={onOpen}
+      onPointerEnter={handlePrefetch}
+      onPointerLeave={handleCancelPrefetch}
+      onFocus={handlePrefetch}
+      onBlur={handleCancelPrefetch}
       role={onOpen ? "button" : undefined}
       tabIndex={onOpen ? 0 : undefined}
       onKeyDown={

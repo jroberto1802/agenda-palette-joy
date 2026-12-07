@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { getCurrentUser } from "@/services/auth-user";
 
 /** Atualiza a senha do usuário autenticado no Auth. */
 export async function updateMinhaSenha(password: string): Promise<void> {
@@ -12,9 +13,7 @@ export async function updateMinhaSenha(password: string): Promise<void> {
 
 /** Remove a flag de senha temporária do próprio perfil. */
 export async function clearSenhaTemporaria(): Promise<void> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) throw new Error("Usuário não autenticado");
 
   const { error } = await supabase

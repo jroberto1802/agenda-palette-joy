@@ -1,12 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { setorKeys } from "@/lib/query-keys";
+import { REF_STALE_TIME, setorKeys } from "@/lib/query-keys";
 import { createSetor, deleteSetor, listSetores, updateSetor } from "@/services/setores";
 import type { SetorFormData } from "@/types";
 
-export function useSetores() {
+export function useSetores(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: setorKeys.list(),
     queryFn: listSetores,
+    enabled: options?.enabled ?? true,
+    refetchOnWindowFocus: false,
+    staleTime: REF_STALE_TIME,
   });
 }
 

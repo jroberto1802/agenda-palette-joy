@@ -1,11 +1,10 @@
 import { supabase } from "@/integrations/supabase/client";
+import { getCurrentUser } from "@/services/auth-user";
 import type { Notificacao } from "@/types";
 import type { NotificacaoMeta } from "@/utils/notificacoes";
 
 export async function listNotificacoes(limit = 30): Promise<Notificacao[]> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) throw new Error("Usuário não autenticado");
 
   const { data, error } = await supabase
@@ -20,9 +19,7 @@ export async function listNotificacoes(limit = 30): Promise<Notificacao[]> {
 }
 
 export async function countNotificacoesNaoLidas(): Promise<number> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return 0;
 
   const { count, error } = await supabase
@@ -49,9 +46,7 @@ export async function markNotificacaoLida(id: string): Promise<void> {
 }
 
 export async function markAllNotificacoesLidas(): Promise<void> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) throw new Error("Usuário não autenticado");
 
   const { error } = await supabase
@@ -90,9 +85,7 @@ export async function notifyUsers(
 ): Promise<void> {
   // Admin não dispara notificações de tarefa (evita N checks no loop).
   if (params.referencia_tipo === "tarefa" && params.tipo !== "sistema") {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
     if (user) {
       const { data: profile } = await supabase
         .from("profiles")

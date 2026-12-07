@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { getCurrentUser } from "@/services/auth-user";
 import {
   getCurrentActor,
   listAvisoMencionaveis,
@@ -62,9 +63,7 @@ export async function getAvisoDetail(id: string): Promise<AvisoDetail> {
 
   if (error) throw error;
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (user) {
     const lido = (data as AvisoWithRelations).lido_por?.some((l) => l.usuario_id === user.id);
     if (!lido) {
@@ -79,9 +78,7 @@ export async function getAvisoDetail(id: string): Promise<AvisoDetail> {
 }
 
 export async function createAviso(payload: AvisoFormData): Promise<AvisoWithRelations> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) throw new Error("Usuário não autenticado");
 
   const avisoId = crypto.randomUUID();
@@ -228,9 +225,7 @@ export async function deleteAviso(id: string): Promise<void> {
 }
 
 export async function setAvisoLido(avisoId: string, lido: boolean): Promise<void> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) throw new Error("Usuário não autenticado");
 
   if (lido) {
@@ -256,9 +251,7 @@ export async function createAvisoComentario(
   conteudo: string,
   parentId: string | null = null,
 ): Promise<AvisoComentario> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) throw new Error("Usuário não autenticado");
 
   if (parentId) {

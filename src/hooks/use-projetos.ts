@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { projetoKeys, tarefaKeys } from "@/lib/query-keys";
+import { projetoKeys, REF_STALE_TIME, tarefaKeys } from "@/lib/query-keys";
 import {
   addProjetoMembro,
   createProjeto,
@@ -15,10 +15,13 @@ import {
 } from "@/services/projetos";
 import type { ProjetoFormData } from "@/types";
 
-export function useProjetos(search?: string) {
+export function useProjetos(search?: string, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: projetoKeys.list(search),
     queryFn: () => listProjetos(search),
+    enabled: options?.enabled ?? true,
+    refetchOnWindowFocus: false,
+    staleTime: REF_STALE_TIME,
   });
 }
 

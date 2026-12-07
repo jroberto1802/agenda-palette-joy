@@ -1,5 +1,6 @@
 import { endOfDay, startOfDay } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
+import { getCurrentUser } from "@/services/auth-user";
 import { buscarSubtarefaIds, buscarTarefaIds } from "@/services/busca";
 import {
   getCurrentActor,
@@ -218,9 +219,7 @@ function primaryAtribuido(ids: string[]): string | null {
 }
 
 async function getCurrentProfile(): Promise<Profile | null> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return null;
 
   const { data } = await supabase
@@ -634,9 +633,7 @@ export async function listTarefas(filters: TarefaFilters = {}): Promise<TarefaWi
   let excludeIds = new Set<string>();
   let user: { id: string } | null = null;
   if (filters.somente_visualizando) {
-    const {
-      data: { user: authUser },
-    } = await supabase.auth.getUser();
+    const authUser = await getCurrentUser();
     user = authUser;
     if (!user) return [];
 
@@ -768,9 +765,7 @@ export async function listTarefasCalendario(
   inicio: string,
   fim: string,
 ): Promise<TarefaWithRelations[]> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return [];
 
   // Calendário operacional: só responsável (Visualizador não vê série/ocorrências aqui).
@@ -805,9 +800,7 @@ export async function listTarefasCalendario(
 }
 
 export async function createTarefa(payload: TarefaFormData): Promise<TarefaWithRelations> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) throw new Error("Usuário não autenticado");
 
   const profile = await getCurrentProfile();
@@ -1822,9 +1815,7 @@ export async function createSubtarefa(
   tarefaId: string,
   titulo: string,
 ): Promise<SubtarefaWithAuthors> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) throw new Error("Usuário não autenticado");
 
   const { data: existing, error: existingError } = await supabase
@@ -1901,9 +1892,7 @@ async function insertSubtarefaCopia(params: {
 
 /** Duplica tarefa (campos principais + subtarefas). Sem anexos/comentários. */
 export async function duplicateTarefa(id: string): Promise<TarefaWithRelations> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) throw new Error("Usuário não autenticado");
 
   const source = await getTarefaDetail(id);
@@ -1957,9 +1946,7 @@ export async function duplicateTarefa(id: string): Promise<TarefaWithRelations> 
 
 /** Duplica subtarefa na mesma tarefa (sem anexos/comentários). */
 export async function duplicateSubtarefa(id: string): Promise<SubtarefaWithAuthors> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) throw new Error("Usuário não autenticado");
 
   const source = await getSubtarefaDetail(id);
@@ -2065,9 +2052,7 @@ export async function toggleSubtarefa(
   id: string,
   concluida: boolean,
 ): Promise<SubtarefaWithAuthors> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) throw new Error("Usuário não autenticado");
 
   const { data: current, error: currentError } = await supabase
@@ -2223,9 +2208,7 @@ export async function updateSubtarefaMeta(
     meta.data_inicio !== undefined &&
     toLocalDateKey(anterior?.data_inicio) !== toLocalDateKey(meta.data_inicio)
   ) {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
     const [ator, stakeholders, { data: tarefa }] = await Promise.all([
       getCurrentActor(),
       getSubtarefaStakeholderIds(id),
@@ -2252,9 +2235,7 @@ export async function updateSubtarefa(
   id: string,
   payload: SubtarefaFormData,
 ): Promise<SubtarefaDetail> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) throw new Error("Usuário não autenticado");
 
   const { data: anterior, error: anteriorError } = await supabase
@@ -2333,9 +2314,7 @@ export async function createSubtarefaComentario(
   conteudo: string,
   parentId: string | null = null,
 ): Promise<SubtarefaComentario> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) throw new Error("Usuário não autenticado");
 
   if (parentId) {
@@ -2407,9 +2386,7 @@ export async function updateSubtarefaComentario(
   id: string,
   conteudo: string,
 ): Promise<SubtarefaComentario> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) throw new Error("Usuário não autenticado");
 
   const trimmed = conteudo.trim();
@@ -2445,9 +2422,7 @@ export async function createTarefaComentario(
   conteudo: string,
   parentId: string | null = null,
 ): Promise<TarefaComentario> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) throw new Error("Usuário não autenticado");
 
   if (parentId) {
@@ -2551,9 +2526,7 @@ export async function updateTarefaComentario(
   id: string,
   conteudo: string,
 ): Promise<TarefaComentario> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) throw new Error("Usuário não autenticado");
 
   const trimmed = conteudo.trim();
@@ -2588,35 +2561,35 @@ export async function getDashboardKpis(): Promise<DashboardKpis> {
   const hojeInicio = startOfDay(new Date()).toISOString();
   const hojeFim = endOfDay(new Date()).toISOString();
 
-  const [tarefasRes, setoresRes, pessoasRes] = await Promise.all([
-    supabase
-      .from("tarefas")
-      .select("concluida, data_inicio")
-      .is("deleted_at", null),
-    supabase.from("setores").select("id", { count: "exact", head: true }),
-    supabase
-      .from("profiles")
-      .select("id", { count: "exact", head: true })
-      .eq("ativo", true),
-  ]);
+  // Contagens no servidor (head: true) — não baixa linhas de tarefas.
+  const tarefasBase = () =>
+    supabase.from("tarefas").select("id", { count: "exact", head: true }).is("deleted_at", null);
 
-  if (tarefasRes.error) throw tarefasRes.error;
-  if (setoresRes.error) throw setoresRes.error;
-  if (pessoasRes.error) throw pessoasRes.error;
+  const [totalRes, abertasRes, concluidasRes, hojeRes, setoresRes, pessoasRes] =
+    await Promise.all([
+      tarefasBase(),
+      tarefasBase().eq("concluida", false),
+      tarefasBase().eq("concluida", true),
+      tarefasBase()
+        .eq("concluida", false)
+        .gte("data_inicio", hojeInicio)
+        .lte("data_inicio", hojeFim),
+      supabase.from("setores").select("id", { count: "exact", head: true }),
+      supabase
+        .from("profiles")
+        .select("id", { count: "exact", head: true })
+        .eq("ativo", true),
+    ]);
 
-  const tarefas = tarefasRes.data ?? [];
+  for (const res of [totalRes, abertasRes, concluidasRes, hojeRes, setoresRes, pessoasRes]) {
+    if (res.error) throw res.error;
+  }
 
   return {
-    totalTarefas: tarefas.length,
-    tarefasAbertas: tarefas.filter((t) => !t.concluida).length,
-    tarefasConcluidas: tarefas.filter((t) => t.concluida).length,
-    tarefasVencendoHoje: tarefas.filter(
-      (t) =>
-        t.data_inicio &&
-        t.data_inicio >= hojeInicio &&
-        t.data_inicio <= hojeFim &&
-        !t.concluida,
-    ).length,
+    totalTarefas: totalRes.count ?? 0,
+    tarefasAbertas: abertasRes.count ?? 0,
+    tarefasConcluidas: concluidasRes.count ?? 0,
+    tarefasVencendoHoje: hojeRes.count ?? 0,
     totalSetores: setoresRes.count ?? 0,
     totalPessoas: pessoasRes.count ?? 0,
   };

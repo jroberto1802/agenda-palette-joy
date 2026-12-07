@@ -19,19 +19,23 @@ export function useNotificacoes() {
     queryKey: notificacaoKeys.list(),
     queryFn: () => listNotificacoes(),
     enabled: !!user,
-    refetchInterval: 60_000,
+    staleTime: 20_000,
+    refetchOnWindowFocus: true,
   });
 
   const unreadQuery = useQuery({
     queryKey: notificacaoKeys.unread(),
     queryFn: () => countNotificacoesNaoLidas(),
     enabled: !!user,
-    refetchInterval: 30_000,
+    staleTime: 20_000,
+    refetchOnWindowFocus: true,
   });
 
   useEffect(() => {
     if (!user?.id) return;
 
+    let jaConectou = false;
+    let caiu = false;
     const channel = supabase
       .channel(`notificacoes:${user.id}`)
       .on(
@@ -46,7 +50,22 @@ export function useNotificacoes() {
           queryClient.invalidateQueries({ queryKey: notificacaoKeys.all });
         },
       )
-      .subscribe();
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          // Reconexão após queda: recupera eventos perdidos (sem duplicar a busca inicial).
+          if (jaConectou && caiu) {
+            queryClient.invalidateQueries({ queryKey: notificacaoKeys.all });
+          }
+          jaConectou = true;
+          caiu = false;
+        } else if (
+          status === "CHANNEL_ERROR" ||
+          status === "TIMED_OUT" ||
+          status === "CLOSED"
+        ) {
+          caiu = true;
+        }
+      });
 
     return () => {
       supabase.removeChannel(channel);
