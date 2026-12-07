@@ -14,7 +14,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ChevronRight, GripVertical, MessageSquare, Paperclip, Plus, Save, AlertTriangle } from "lucide-react";
+import { ArrowLeft, ChevronRight, GripVertical, MessageSquare, Paperclip, Plus, Save, AlertTriangle } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -41,6 +41,7 @@ import {
 } from "@/utils/escopo-tarefa";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useBusca } from "@/contexts/busca-context";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Form,
@@ -423,6 +424,56 @@ export function TarefaPanelSheet({
   const ehModeloSerie =
     serieModeloMode || (!!tarefa && isSerieModelo(tarefa));
   const nestedModalLock = useNestedModalLock();
+
+  // "Voltar à pesquisa": só quando este painel foi aberto a partir da busca.
+  const busca = useBusca();
+  const voltandoRef = useRef(false);
+  const prevOpenRef = useRef(false);
+  const lastTarefaIdRef = useRef<string | null>(null);
+  const mostrouVoltarRef = useRef(false);
+  const voltarTimerRef = useRef<number | null>(null);
+  if (open && tarefaId) lastTarefaIdRef.current = tarefaId;
+  const mostrarVoltar = open && !!tarefaId && busca.retorno?.tarefaId === tarefaId;
+  if (mostrarVoltar) mostrouVoltarRef.current = true;
+
+  useEffect(
+    () => () => {
+      if (voltarTimerRef.current != null) window.clearTimeout(voltarTimerRef.current);
+    },
+    [],
+  );
+
+  // Fechar o painel por qualquer caminho normal (Esc/X/overlay/exclusão) descarta o retorno.
+  useEffect(() => {
+    const fechou = prevOpenRef.current && !open;
+    prevOpenRef.current = open;
+    if (!fechou) return;
+    const voltando = voltandoRef.current;
+    const mostrou = mostrouVoltarRef.current;
+    voltandoRef.current = false;
+    mostrouVoltarRef.current = false;
+    // Descarta se o botão chegou a ser exibido (mesmo que o tarefaId tenha mudado com o
+    // painel aberto) ou se o retorno é da última tarefa aberta.
+    if (
+      !voltando &&
+      busca.retorno &&
+      (mostrou || busca.retorno.tarefaId === lastTarefaIdRef.current)
+    ) {
+      busca.descartarRetorno();
+    }
+  }, [open, busca]);
+
+  const handleVoltarPesquisa = () => {
+    voltandoRef.current = true; // o fechamento abaixo NÃO descarta o retorno
+    setSubtarefaDrawerId(null); // drawer primeiro (o lock bloqueia o painel enquanto aberto)
+    onOpenChange(false);
+    // Reabre a busca depois do fechamento, sem brigar com o focus-trap do Radix.
+    if (voltarTimerRef.current != null) window.clearTimeout(voltarTimerRef.current);
+    voltarTimerRef.current = window.setTimeout(() => {
+      voltarTimerRef.current = null;
+      busca.voltarParaBusca();
+    }, 0);
+  };
 
   useEffect(() => {
     if (!open) {
@@ -996,6 +1047,18 @@ export function TarefaPanelSheet({
                     </DialogDescription>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex min-w-0 flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                        {mostrarVoltar && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="mr-1 h-7 gap-1 px-2 text-xs"
+                            onClick={handleVoltarPesquisa}
+                          >
+                            <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+                            Voltar à pesquisa
+                          </Button>
+                        )}
                         <span>Projeto</span>
                         <ChevronRight className="h-3 w-3 shrink-0" />
                         <span className="truncate">{selectedProjeto?.nome ?? (loadingProjetos ? "…" : "Nenhum")}</span>
@@ -1487,6 +1550,7 @@ export function TarefaPanelSheet({
           ? highlightComentarioId
           : null
       }
+      onVoltarPesquisa={handleVoltarPesquisa}
     />
 
     <MoverSubtarefaDialog

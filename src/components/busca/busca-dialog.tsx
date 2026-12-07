@@ -7,7 +7,7 @@ import {
   MessageSquare,
   Search,
 } from "lucide-react";
-import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type ComponentType, type ReactNode } from "react";
 import {
   Dialog,
   DialogContent,
@@ -18,6 +18,7 @@ import {
 import { BuscaResultCard } from "@/components/busca/busca-result-card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useBusca } from "@/contexts/busca-context";
 import { useBuscaConteudo } from "@/hooks/use-busca";
 import { ITEM_CONCLUIDO_CLASS } from "@/lib/layout";
 import { getSupabaseErrorMessage } from "@/lib/supabase-errors";
@@ -33,21 +34,40 @@ import {
   type BuscaTarefaResult,
 } from "@/services/busca";
 
-export function BuscaDialog({
-  open,
-  onOpenChange,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
+export function BuscaDialog() {
   const navigate = useNavigate();
-  const [termo, setTermo] = useState("");
+  const {
+    open,
+    setOpen: onOpenChange,
+    termo,
+    setTermo,
+    setRetorno,
+    saveScrollTop,
+    consumeRestore,
+  } = useBusca();
+  const scrollRef = useRef<HTMLDivElement>(null);
   const { data, isFetching, isPending, isError, error, enabled, termoDebounced } =
-    useBuscaConteudo(termo);
+    useBuscaConteudo(termo, open);
 
+  // Reabertura via "Voltar à pesquisa": restaura scroll e foca o último item aberto.
+  // (O termo já vem do contexto e o resultado do cache, sem nova requisição.)
   useEffect(() => {
-    if (!open) setTermo("");
-  }, [open]);
+    if (!open) return;
+    const restore = consumeRestore();
+    if (!restore) return;
+    const frame = requestAnimationFrame(() => {
+      const container = scrollRef.current;
+      if (!container) return;
+      container.scrollTop = restore.scrollTop;
+      if (!restore.itemKey) return;
+      const el = Array.from(
+        container.querySelectorAll<HTMLElement>("[data-busca-key]"),
+      ).find((node) => node.dataset.buscaKey === restore.itemKey);
+      el?.focus({ preventScroll: true });
+      el?.scrollIntoView({ block: "nearest" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open, consumeRestore]);
 
   const resultados = data ?? emptyResultados();
   const total = countBuscaResultados(resultados);
@@ -55,7 +75,13 @@ export function BuscaDialog({
   const showSkeleton = isPending || (isFetching && total === 0);
   const showEmpty = enabled && !isFetching && !isError && total === 0;
 
-  const goTo = (navigateFn: () => void) => {
+  const goTo = (
+    navigateFn: () => void,
+    retorno?: { tarefaId: string; subtarefaId?: string | null },
+    itemKey?: string,
+  ) => {
+    // Retorno ANTES de fechar/navegar: com retorno pendente o termo não é zerado.
+    if (retorno) setRetorno(retorno, itemKey ?? null);
     onOpenChange(false);
     navigateFn();
   };
@@ -80,7 +106,11 @@ export function BuscaDialog({
           </div>
         </DialogHeader>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
+        <div
+          ref={scrollRef}
+          onScroll={(e) => saveScrollTop(e.currentTarget.scrollTop)}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4"
+        >
           {!enabled && (
             <p className="text-sm text-muted-foreground">
               Digite pelo menos 2 caracteres para iniciar a busca.
@@ -144,11 +174,14 @@ export function BuscaDialog({
                     kind="tarefa"
                     item={item}
                     onClick={() =>
-                      goTo(() =>
-                        navigate({
-                          to: "/tarefas",
-                          search: { tarefaId: item.id },
-                        }),
+                      goTo(
+                        () =>
+                          navigate({
+                            to: "/tarefas",
+                            search: { tarefaId: item.id },
+                          }),
+                        { tarefaId: item.id },
+                        `tarefa-${item.id}`,
                       )
                     }
                   />
@@ -166,14 +199,17 @@ export function BuscaDialog({
                     kind="subtarefa"
                     item={item}
                     onClick={() =>
-                      goTo(() =>
-                        navigate({
-                          to: "/tarefas",
-                          search: {
-                            tarefaId: item.tarefa_id,
-                            subtarefaId: item.id,
-                          },
-                        }),
+                      goTo(
+                        () =>
+                          navigate({
+                            to: "/tarefas",
+                            search: {
+                              tarefaId: item.tarefa_id,
+                              subtarefaId: item.id,
+                            },
+                          }),
+                        { tarefaId: item.tarefa_id, subtarefaId: item.id },
+                        `subtarefa-${item.id}`,
                       )
                     }
                   />
@@ -206,21 +242,29 @@ export function BuscaDialog({
                 {resultados.comentarios.map((item) => (
                   <ResultButton
                     key={`${item.origem}-${item.id}`}
+                    dataKey={`comentario-${item.origem}-${item.id}`}
                     title={item.contexto}
                     subtitle={item.trecho}
                     onClick={() =>
-                      goTo(() =>
-                        navigate({
-                          to: "/tarefas",
-                          search: {
-                            tarefaId: item.tarefa_id,
-                            aba: "comentarios",
-                            comentarioId: item.id,
-                            ...(item.origem === "subtarefa" && item.subtarefa_id
-                              ? { subtarefaId: item.subtarefa_id }
-                              : {}),
-                          },
-                        }),
+                      goTo(
+                        () =>
+                          navigate({
+                            to: "/tarefas",
+                            search: {
+                              tarefaId: item.tarefa_id,
+                              aba: "comentarios",
+                              comentarioId: item.id,
+                              ...(item.origem === "subtarefa" && item.subtarefa_id
+                                ? { subtarefaId: item.subtarefa_id }
+                                : {}),
+                            },
+                          }),
+                        {
+                          tarefaId: item.tarefa_id,
+                          subtarefaId:
+                            item.origem === "subtarefa" ? item.subtarefa_id : null,
+                        },
+                        `comentario-${item.origem}-${item.id}`,
                       )
                     }
                   />
@@ -276,17 +320,20 @@ function ResultButton({
   subtitle,
   onClick,
   concluida = false,
+  dataKey,
 }: {
   title: string;
   subtitle?: string | null;
   onClick: () => void;
   concluida?: boolean;
+  dataKey?: string;
 }) {
   const preview = useMemo(() => previewText(subtitle), [subtitle]);
 
   return (
     <button
       type="button"
+      data-busca-key={dataKey}
       onClick={onClick}
       className={cn(
         "flex w-full flex-col gap-0.5 px-4 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",

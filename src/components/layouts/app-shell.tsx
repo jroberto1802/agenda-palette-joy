@@ -22,6 +22,7 @@ import { ProfileAvatar } from "@/components/common/profile-avatar";
 import { BuscaDialog } from "@/components/busca/busca-dialog";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { TarefaPanelSheet } from "@/components/tarefas/tarefa-panel-sheet";
+import { BuscaProvider, useBusca } from "@/contexts/busca-context";
 import { PageHeaderProvider, usePageHeaderValue } from "@/contexts/page-header-context";
 import {
   Sidebar,
@@ -148,7 +149,9 @@ function SidebarNavItems({
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <PageHeaderProvider>
-      <AppShellContent>{children}</AppShellContent>
+      <BuscaProvider>
+        <AppShellContent>{children}</AppShellContent>
+      </BuscaProvider>
     </PageHeaderProvider>
   );
 }
@@ -165,7 +168,7 @@ function AppShellContent({ children }: { children: ReactNode }) {
 
   const [novaTarefaOpen, setNovaTarefaOpen] = useState(false);
   const [novaTarefaId, setNovaTarefaId] = useState<string | null>(null);
-  const [buscaOpen, setBuscaOpen] = useState(false);
+  const { setOpen: setBuscaOpen } = useBusca();
 
   const displayName = profile?.nome_completo ?? user?.email ?? "Usuário";
   const empresaNome = empresa?.nome?.trim() || EMPRESA_NOME_PADRAO;
@@ -300,7 +303,7 @@ function AppShellContent({ children }: { children: ReactNode }) {
         <main className="min-w-0 flex-1 overflow-x-hidden p-4 sm:p-6">{children}</main>
       </SidebarInset>
 
-      <BuscaDialog open={buscaOpen} onOpenChange={setBuscaOpen} />
+      <BuscaDialog />
 
       <TarefaPanelSheet
         tarefaId={novaTarefaId}

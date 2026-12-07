@@ -54,6 +54,7 @@ export function BuscaResultCard(props: Props) {
   return (
     <button
       type="button"
+      data-busca-key={`${props.kind}-${item.id}`}
       onClick={onClick}
       className={cn(
         "flex w-full flex-col gap-1.5 px-4 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",

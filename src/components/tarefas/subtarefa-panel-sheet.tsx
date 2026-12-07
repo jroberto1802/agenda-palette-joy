@@ -16,6 +16,8 @@ import { SubtarefaAnexosSection } from "@/components/tarefas/subtarefa-anexos-se
 import { TarefaMetaToolbar } from "@/components/tarefas/tarefa-meta-toolbar";
 import { TarefaPeopleStrip } from "@/components/tarefas/tarefa-people-strip";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { useBusca } from "@/contexts/busca-context";
 import {
   Form,
   FormControl,
@@ -163,6 +165,7 @@ export function SubtarefaPanelSheet({
   readOnly = false,
   initialAba,
   highlightComentarioId = null,
+  onVoltarPesquisa,
 }: {
   subtarefaId: string | null;
   open: boolean;
@@ -171,7 +174,10 @@ export function SubtarefaPanelSheet({
   readOnly?: boolean;
   initialAba?: "comentarios" | "anexos";
   highlightComentarioId?: string | null;
+  /** Fecha drawer + painel da tarefa e reabre a busca (fornecido pelo TarefaPanelSheet). */
+  onVoltarPesquisa?: () => void;
 }) {
+  const busca = useBusca();
   const { data: profile } = useProfile();
   const { data: setores } = useSetores();
   const { data: projetos } = useProjetos();
@@ -473,6 +479,21 @@ export function SubtarefaPanelSheet({
     formState: { errors: formErrors },
   } = form;
 
+  const retorno = busca.retorno;
+  const mostrarVoltar =
+    open &&
+    !!onVoltarPesquisa &&
+    !!retorno &&
+    ((!!subtarefaId && retorno.subtarefaId === subtarefaId) ||
+      (!!parentTarefa && retorno.tarefaId === parentTarefa.id));
+
+  const handleVoltarPesquisa = async () => {
+    if (nestedModalLock.isLocked()) return;
+    const ok = await persistChanges(); // mesmo salvamento do fechamento normal
+    if (!ok) return;
+    onVoltarPesquisa?.();
+  };
+
   return (
     <NestedModalLockProvider value={nestedModalLock}>
     <Sheet open={open} onOpenChange={(next) => void handleOpenChange(next)}>
@@ -554,6 +575,19 @@ export function SubtarefaPanelSheet({
                   Detalhes, anexos e comentários da subtarefa.
                 </SheetDescription>
                 <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  {mostrarVoltar && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 gap-1 px-2 text-xs"
+                      onClick={() => void handleVoltarPesquisa()}
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+                      Voltar à pesquisa
+                    </Button>
+                  )}
                   <nav aria-label="Breadcrumb" className="min-w-0">
                     <button
                       type="button"
@@ -570,6 +604,7 @@ export function SubtarefaPanelSheet({
                       </span>
                     </button>
                   </nav>
+                  </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <div className="flex items-center gap-1.5">
                       <Badge
