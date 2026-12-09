@@ -3,7 +3,15 @@ import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AgendaViewSelector } from "@/components/tarefas/agenda-view-selector";
 import { MoverTarefaDialog } from "@/components/tarefas/mover-tarefa-dialog";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TarefaCardsGrid } from "@/components/tarefas/tarefa-cards-grid";
 import { TarefaColunasBoard } from "@/components/tarefas/tarefa-colunas-board";
@@ -58,6 +66,28 @@ export type AgendaBoardState = {
   debouncedFilters: TarefaFilters;
   view: AgendaViewMode;
 };
+
+/** Teto de linhas do PostgREST (max_rows). Pedimos explicitamente para não truncar em silêncio. */
+const FINALIZADOS_LIMITE = 1000;
+
+const FINALIZADOS_JANELAS = [
+  { value: "90", label: "Últimos 90 dias", dias: 90 },
+  { value: "180", label: "Últimos 6 meses", dias: 180 },
+  { value: "365", label: "Último ano", dias: 365 },
+  { value: "todos", label: "Todos", dias: null },
+] as const;
+
+function periodoManualAtivo(f: { periodo_inicio?: string; periodo_fim?: string }): boolean {
+  return !!f.periodo_inicio?.trim() || !!f.periodo_fim?.trim();
+}
+
+function dataLocalHaDias(dias: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - dias);
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
 
 export function createAgendaBoardState(
   overrides?: Partial<TarefaFilters>,
@@ -167,10 +197,12 @@ export function TarefaAgendaBoard({
   preferenceUserId?: string | null;
 }) {
   const colunasDesabilitadas = hideColunas || somenteFinalizadas;
+  const [janelaFinalizados, setJanelaFinalizados] = useState<string>("90");
   const view = normalizeView(state.view);
   const effectiveView =
     colunasDesabilitadas && view === "colunas" ? ("cards" as const) : view;
   const { filters, debouncedFilters } = state;
+  const periodoManual = periodoManualAtivo(debouncedFilters);
   const stateRef = useRef(state);
   stateRef.current = state;
   const debounceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -226,8 +258,19 @@ export function TarefaAgendaBoard({
   };
 
   const queryFilters = useMemo(() => {
+    const diasJanela = FINALIZADOS_JANELAS.find((j) => j.value === janelaFinalizados)?.dias ?? null;
+    // Janela por data_conclusao só quando o usuário não definiu "de" nem "até" (o manual prevalece).
+    const janelaInicio =
+      diasJanela != null && !periodoManualAtivo(debouncedFilters)
+        ? dataLocalHaDias(diasJanela)
+        : undefined;
     const base = somenteFinalizadas
-      ? { ...debouncedFilters, somente_finalizadas: true as const }
+      ? {
+          ...debouncedFilters,
+          somente_finalizadas: true as const,
+          limit: FINALIZADOS_LIMITE,
+          ...(janelaInicio ? { periodo_inicio: janelaInicio } : {}),
+        }
       : somenteModelos
         ? { ...debouncedFilters, somente_modelos: true as const }
         : { ...debouncedFilters, excluir_finalizadas: true as const };
@@ -247,6 +290,7 @@ export function TarefaAgendaBoard({
     forceRecorrenciaPastaId,
     somenteFinalizadas,
     somenteModelos,
+    janelaFinalizados,
   ]);
 
   const { data: tarefas, isLoading } = useTarefas(queryFilters);
@@ -289,6 +333,40 @@ export function TarefaAgendaBoard({
           hideColunas={colunasDesabilitadas}
         />
       </div>
+
+      {somenteFinalizadas && (
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-muted-foreground">Período de conclusão</span>
+            <Select
+              value={periodoManual ? "personalizado" : janelaFinalizados}
+              onValueChange={setJanelaFinalizados}
+              disabled={periodoManual}
+            >
+              <SelectTrigger className="h-9 w-[180px]" aria-label="Período de conclusão">
+                <SelectValue placeholder="Personalizado" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="personalizado" disabled>
+                  Personalizado
+                </SelectItem>
+                {FINALIZADOS_JANELAS.map((j) => (
+                  <SelectItem key={j.value} value={j.value}>
+                    {j.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          {!isLoading && (tarefas?.length ?? 0) >= FINALIZADOS_LIMITE && (
+            <Alert>
+              <AlertDescription>
+                Mostrando as {FINALIZADOS_LIMITE} mais recentes; refine o período.
+              </AlertDescription>
+            </Alert>
+          )}
+        </div>
+      )}
 
       {effectiveView === "cards" && (
         <div>
