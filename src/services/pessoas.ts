@@ -11,6 +11,7 @@ import { removeProfileAvatar, uploadProfileAvatar } from "@/services/profile-ava
 import type { ProfileFormData, ProfileWithSetor } from "@/types";
 
 const PESSOA_SELECT_BASIC = `*, setor:setores!profiles_setor_id_fkey(id, nome, cor)`;
+const PESSOA_SELECT_COM_GESTOR = `${PESSOA_SELECT_BASIC}, gestor:gestor_id(id, nome_completo, papel)`;
 
 export type PessoaAtividadeTransferivel = ProjetoAtividadeTransferivel & {
   contexto?: string | null;
@@ -44,7 +45,25 @@ export async function getMyProfile(): Promise<ProfileWithSetor> {
   const user = await getCurrentUser();
   if (!user) throw new Error("Usuário não autenticado");
 
-  // Sem embed de gestor: self-join + RLS pode falhar e esconder a aba Cadastros.
+  // Caminho rápido: gestor no mesmo select (1 requisição). Se o embed falhar
+  // (relação/RLS do self-join), cai no caminho anterior com attachGestores.
+  try {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select(PESSOA_SELECT_COM_GESTOR)
+      .eq("id", user.id)
+      .single();
+    if (error) throw error;
+    const row = data as unknown as ProfileRow & { gestor?: ProfileWithSetor["gestor"] };
+    // Forma inesperada (array) = embed não resolveu como objeto: usa o fallback.
+    if (Array.isArray(row.gestor)) throw new Error("Embed de gestor retornou array");
+    return { ...row, gestor: row.gestor ?? null } as ProfileWithSetor;
+  } catch (embedError) {
+    if (import.meta.env.DEV) {
+      console.warn("getMyProfile: embed de gestor falhou, usando fallback", embedError);
+    }
+  }
+
   const { data, error } = await supabase
     .from("profiles")
     .select(PESSOA_SELECT_BASIC)
