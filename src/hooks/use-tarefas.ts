@@ -261,7 +261,7 @@ export function useTarefas(
     queryFn: () => listTarefas(filters),
     enabled: options?.enabled ?? true,
     placeholderData: keepPreviousData,
-    staleTime: options?.staleTime ?? (filters.lite ? AGENDA_STALE_MS : 0),
+    staleTime: options?.staleTime ?? AGENDA_STALE_MS,
   });
 }
 

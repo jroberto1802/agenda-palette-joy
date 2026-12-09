@@ -493,10 +493,10 @@ export async function listTarefas(filters: TarefaFilters = {}): Promise<TarefaWi
   ].filter(Boolean);
 
   let selectClause = filters.lite ? TAREFA_AGENDA_SELECT : TAREFA_SELECT_WITH_INDICADORES;
-  // JOIN só no caminho `lite` (Hoje / Em breve, com janela de datas):
-  // na Agenda geral o select completo + ~400 linhas com aggregates estoura/timeout
-  // no browser e a aba aparece vazia. Lá usamos IDs em chunks.
-  const useResponsavelJoin = atribuidoIds.length > 0 && !!filters.lite;
+  // Filtro por responsável via embed !inner em tarefa_responsaveis: 1 requisição, sem
+  // buscar todos os vínculos nem filtrar por `id in (...)` em chunks. O embed !inner não
+  // duplica linhas da tarefa (os vínculos casados vêm aninhados em `filter_resp`).
+  const useResponsavelJoin = atribuidoIds.length > 0;
   if (useResponsavelJoin) {
     selectClause = `${selectClause},\n  ${RESPONSAVEL_FILTER_EMBED}`;
   }
@@ -601,7 +601,7 @@ export async function listTarefas(filters: TarefaFilters = {}): Promise<TarefaWi
     return query;
   };
 
-  /** IDs da busca textual e/ou responsáveis (Agenda geral). */
+  /** IDs da busca textual e/ou somente_visualizando (o filtro por responsável usa o embed !inner). */
   let allowedIds: string[] | null = null;
 
   const searchTerm = filters.search?.trim() ?? "";
@@ -609,25 +609,6 @@ export async function listTarefas(filters: TarefaFilters = {}): Promise<TarefaWi
     const searchIds = await buscarTarefaIds(searchTerm);
     if (searchIds.length === 0) return [];
     allowedIds = searchIds;
-  }
-
-  if (atribuidoIds.length > 0 && !useResponsavelJoin) {
-    const { data: links, error: linksError } = await supabase
-      .from("tarefa_responsaveis")
-      .select("tarefa_id")
-      .in("usuario_id", atribuidoIds);
-    if (linksError) throw linksError;
-
-    const tarefaIds = [...new Set((links ?? []).map((row) => row.tarefa_id))];
-    if (tarefaIds.length === 0) return [];
-
-    if (allowedIds) {
-      const atribuidoSet = new Set(tarefaIds);
-      allowedIds = allowedIds.filter((id) => atribuidoSet.has(id));
-      if (allowedIds.length === 0) return [];
-    } else {
-      allowedIds = tarefaIds;
-    }
   }
 
   let excludeIds = new Set<string>();
